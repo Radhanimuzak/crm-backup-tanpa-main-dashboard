@@ -26,7 +26,7 @@
           <!-- End Logo Header -->
         </div>
         <div class="sidebar-wrapper scrollbar scrollbar-inner">
-          <div class="sidebar-content">
+          <div class="sidebar-content"> 
             <ul class="nav nav-secondary">
               <!--<li class="nav-item <?= $activeMenu['dashboard'] ? 'show' : '' ?>" id="dashboard">
                 <a
@@ -34,7 +34,7 @@
                   href="#dashboard"
                   class="collapsed"
                   aria-expanded="false"
-              class="load-page    ><a href="<?= BASE_URL ?>dashboard/main.php"nav-link <?= $activeMenu['dashboard'] ?>" data-page="main.php">
+                ><a href="<?= BASE_URL ?>dashboard/main.php" class="load-page nav-link <?= $activeMenu['dashboard'] ?>" data-page="main.php">
                   <i class="fas fa-home"></i>
                   <p>Dashboard</p></a>
                 </a>
@@ -250,3 +250,4 @@
         </div>
       </div>
       <!-- End Sidebar -->
+       

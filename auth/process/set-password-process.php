@@ -1,32 +1,38 @@
 <?php
 
-/* Mula session */
-session_start();
+require_once __DIR__ . "/../../config/config.php";
 
-/* Sambung database */
-require "../../config/database.php";
-
-/* Function database */
-require "../../config/manageData.php";
-
-
-/* Ambil data borang */
+/* Ambil data borang  */
 $token    = trim($_POST['token'] ?? '');
 $password = $_POST['password'] ?? '';
 $confirm  = $_POST['confirm_password'] ?? '';
 
 
+/* Validasi asas */
+if (
+    empty($token) ||
+    empty($password) ||
+    empty($confirm)
+) {
+
+    echo "Please complete all required fields";
+    exit(); // Stop redirect process using exit()
+
+}
+
 /* Semak password sama */
 if ($password !== $confirm) {
 
     echo "Passwords do not match";
-    exit();
+    exit(); // Stop redirect process using exit()
+
 }
 
-
 /* Hash password */
-$hash = password_hash($password, PASSWORD_DEFAULT);
-
+$hash = password_hash(
+    $password,
+    PASSWORD_DEFAULT
+);
 
 /* Semak token wujud */
 $result = selectData(
@@ -39,14 +45,13 @@ $result = selectData(
     "s"
 );
 
-
 /* Jika token salah */
 if ($result->num_rows === 0) {
 
-    echo "invalid token";
-    exit();
-}
+    echo "Invalid token";
+    exit(); // Stop redirect process using exit()
 
+}
 
 /* Update password & aktifkan akaun */
 updateData(
@@ -64,8 +69,5 @@ updateData(
     ]
 );
 
-
 /* Berjaya */
 echo "success";
-
-?>

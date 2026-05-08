@@ -1,13 +1,33 @@
+<?php
+
+/* Base path assets */
+$asset_path =
+defined('BASE_URL')
+? BASE_URL . "assets/"
+: "../assets/";
+
+?>
+
 <!-- ================= META ================= -->
-<meta http-equiv="X-UA-Compatible" content="IE=edge" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0">
 
 <!-- ================= WEBFONT ================= -->
-<script src="../assets/js/plugin/webfont/webfont.min.js"></script>
+<script src="<?= $asset_path; ?>js/plugin/webfont/webfont.min.js"></script>
 
 <script>
+
 WebFont.load({
-    google: { families: ["Public Sans:300,400,500,600,700"] },
+
+    google: {
+        families: [
+            "Public Sans:300,400,500,600,700"
+        ]
+    },
+
     custom: {
         families: [
             "Font Awesome 5 Solid",
@@ -15,18 +35,23 @@ WebFont.load({
             "Font Awesome 5 Brands",
             "simple-line-icons"
         ],
-        urls: ["../assets/css/fonts.min.css"]
+        urls: [
+            "<?= $asset_path; ?>css/fonts.min.css"
+        ]
     },
+
     active: function () {
+
         sessionStorage.fonts = true;
     }
+
 });
+
 </script>
 
 <!-- ================= CSS ================= -->
-<link rel="stylesheet" href="../assets/css/bootstrap.min.css">
-<link rel="stylesheet" href="../assets/css/plugins.min.css">
-<link rel="stylesheet" href="../assets/css/kaiadmin.min.css">
-
-<!-- OPTIONAL (kalau ada custom sendiri) -->
-<link rel="stylesheet" href="../assets/css/custom.css">
+<link rel="stylesheet"href="<?= $asset_path; ?>css/bootstrap.min.css">
+<link rel="stylesheet"href="<?= $asset_path; ?>css/plugins.min.css">
+<link rel="stylesheet"href="<?= $asset_path; ?>css/kaiadmin.min.css">
+<!-- OPTIONAL CUSTOM CSS -->
+<link rel="stylesheet"href="<?= $asset_path; ?>css/custom.css">

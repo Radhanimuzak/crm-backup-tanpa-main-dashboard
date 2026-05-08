@@ -1,114 +1,315 @@
 <?php
-/* ================= ROLE ================= */
-$role = $_SESSION['role'] ?? 0; 
-// AMBIL role dari SESSION (hasil login)
-// jika tiada → default 0
-// FLOW: login → simpan session → guna di sini
 
-/* ================= DATABASE ================= */
-require "../config/database.php"; 
-// SAMBUNG ke database
-// ambil file database.php → hasilkan $conn
-// FLOW: file ini → require → connect DB
+require_once __DIR__ . "/../config/config.php";
+// Load config utama (DB, session, BASE_URL)
 
-/* ================= USER DATA ================= */
-$user_id = $_SESSION['user_id']; 
-// AMBIL user_id dari SESSION
+/** @var mysqli $conn */
+// Hint untuk VS Code supaya kenal $conn (bukan runtime, hanya editor)
 
-$getUser = mysqli_query($conn, "SELECT * FROM users WHERE user_id='$user_id'"); 
-// QUERY ambil data user dari table users
-// FLOW: PHP → DB → ambil data ikut user_id
+/* SESSION */
+$role    = ROLE_ID;
+$user_id = USER_ID;
 
-$user = mysqli_fetch_assoc($getUser); 
-// tukar result query jadi array
-// OUTPUT: $user['user_fullname'], $user['user_email']
 
-/* ================= NOTIF (ONLY ADMIN) ================= */
-$notifCount = 0; 
-// default jumlah notif (elak error)
+/* BASE URL  */
+$base = BASE_URL;
+// Shortcut BASE_URL untuk guna dalam file ini
 
-$notifQuery = null; 
-// tempat simpan query notif
+/* DEFAULT USER  */
+$user = [
+    "user_name"       => "",
+    "user_fullname"   => "",
+    "user_email"      => "",
+    "notify_new_user" => 0
+];
+// Default value (elak undefined kalau data kosong)
 
-if($role == 1){
-    // hanya ADMIN (role=1)
+/* GET USER DATA  */
+if ($user_id > 0) {
 
-        $notifQuery = mysqli_query($conn, "
-        SELECT user_id, user_name
-        FROM users
-        WHERE role_id IS NULL
-        ORDER BY created_at DESC
-        ");
-    // ambil user belum aktif
-    // FLOW: DB users → filter inactive → simpan dalam $notifQuery
+    $result = selectData(
+        $conn,
+        "users",
+        "user_name, user_fullname, user_email, notify_new_user",
+        ["user_id" => $user_id],
+        "i"
+    );
+    // Ambil data user guna manageData
 
-    $notifCount = mysqli_num_rows($notifQuery);
-    // kira jumlah data → digunakan untuk badge notif
+    if ($result && $result->num_rows > 0) {
+        $user = $result->fetch_assoc();
+    }
+    // Replace default kalau data jumpa
 }
-// END PHP (logic selesai, data dihantar ke HTML bawah)
+
+/* NOTIFICATION  */
+$notifCount = 0;
+$notifQuery = null;
+// Init default
+
+/* STAFF + MANAGER = DUMMY  */
+if (in_array($role, [2,3])) {
+
+    $notifCount = 3;
+}
+// Role staff & manager → guna dummy notification
+
+/* ADMIN = REAL + DUMMY  */
+if ($role === 1 && !empty($user['notify_new_user'] ?? null)) {
+
+    $notifQuery = selectData(
+        $conn,
+        "users",
+        "user_id, user_name, role_id",
+        ["user_status" => "inactive"],
+        "s",
+        "created_at DESC"
+    );
+
+    $realCount = 0;
+
+    if ($notifQuery && $notifQuery->num_rows > 0) {
+
+        while ($row = $notifQuery->fetch_assoc()) {
+
+            if (empty($row['role_id'])) {
+                $realCount++;
+            }
+
+        }
+
+        // RESET POINTER supaya bisa dipakai lagi di HTML
+        $notifQuery->data_seek(0);
+    }
+
+    $notifCount = $realCount + 3;
+}
+
+/* IMAGE PROFILE  */
+$profile_img = null;
+// Default elak undefined
+
+$imgPath =
+__DIR__ .
+"/../assets/img/profile/" .
+$user_id .
+".jpg";
+// Path file gambar dalam server
+
+$has_image = file_exists($imgPath);
+// Check gambar wujud atau tidak
+
+if ($has_image) {
+
+    $profile_img =
+    BASE_URL .
+    "assets/img/profile/" .
+    $user_id .
+    ".jpg?v=" .
+    filemtime($imgPath);
+    // Generate URL + version (elak cache lama)
+}
+
+/* USER LETTER  */
+$first_letter = strtoupper(
+    substr($user['user_name'] ?? 'U', 0, 1)
+);
+// Ambil huruf pertama nama (fallback U untuk avatar)
+
 ?>
 
-<!-- ================= STYLE START ================= -->
 <style>
-.topbar-nav .dropdown-menu {
-    right: 0 !important;        /* dropdown align kanan */
-    left: auto !important;      /* buang align kiri */
-    transform: none !important; /* reset posisi bootstrap */
+
+/* DROPDOWN POSITION */
+.topbar-nav .dropdown-menu{
+    right:0 !important;
+    left:auto !important;
+    transform:none !important;
 }
 
-.navbar-nav .dropdown-menu {
-    position: absolute !important; /* pastikan dropdown floating */
+.navbar-nav .dropdown-menu{
+    position:absolute !important;
 }
+
+/* NOTIFICATION BOX */
+.notif-box{
+    width: 360px;
+    padding: 0;
+    border: none;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 12px 30px rgba(0,0,0,.10);
+}
+
+/* HEADER */
+.dropdown-title{
+    padding: 18px;
+    font-weight: 700;
+    font-size: 16px;
+    border-bottom: 1px solid #eef1f6;
+    background: #fff;
+}
+
+/* BODY SCROLL */
+.notif-scroll{
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+/* EACH ITEM */
+.notif-center a{
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    padding: 14px 18px;
+    border-bottom: 1px solid #f3f4f6;
+    text-decoration: none;
+    color: #222;
+    transition: .2s;
+}
+
+.notif-center a:hover{
+    background: #f8f9fc;
+}
+
+/* FOOTER */
+.see-all{
+    display: block;
+    padding: 14px 18px;
+    text-align: center;
+    font-weight: 600;
+    background: #fff;
+    border-top: 1px solid #eef1f6;
+    text-decoration: none;
+    color: #0d6efd;
+}
+
+/* SCROLLBAR */
+.notif-scroll::-webkit-scrollbar{
+    width: 6px;
+}
+
+.notif-scroll::-webkit-scrollbar-thumb{
+    background: #d9d9d9;
+    border-radius: 10px;
+}
+
+.avatar-ui{
+    background:#2a2f5b;
+    color:#fff;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-weight:700;
+    line-height:1;
+}
+
+/* topbar */
+.avatar-sm-ui{
+    width:36px;
+    height:36px;
+    border-radius:50%;
+    font-size:15px;
+}
+
+/* dropdown */
+.avatar-lg-ui{
+    width:50px;
+    height:50px;
+    border-radius:10px;
+    font-size:22px;
+}
+
+.avatar-lg{
+    flex-shrink:0;
+    margin-top:6px;
+}
+
+.user-box{
+    display:flex;
+    align-items:center;
+}
+
 </style>
-<!-- ================= STYLE END ================= -->
 
-<!-- ================= HEADER START ================= -->
-<div class="main-header"> <!-- MULA HEADER -->
+<div class="main-header">
 
+    <!-- LOGO -->
+    <div class="main-header-logo">
+
+        <div class="logo-header" data-background-color="dark">
+
+            <a href="<?= $base ?>admin/dashboard.php" class="logo">
+                <img
+                    src="<?= $base ?>assets/img/logo_crm.png"
+                    class="navbar-brand"
+                    height="35">
+            </a>
+
+            <div class="nav-toggle">
+
+                <button class="btn btn-toggle toggle-sidebar">
+                    <i class="gg-menu-right"></i>
+                </button>
+
+                <button class="btn btn-toggle sidenav-toggler">
+                    <i class="gg-menu-left"></i>
+                </button>
+
+            </div>
+
+            <button class="topbar-toggler more">
+                <i class="gg-more-vertical-alt"></i>
+            </button>
+
+        </div>
+
+    </div>
+
+    <!-- NAVBAR -->
     <nav class="navbar navbar-header navbar-header-transparent navbar-expand-lg border-bottom">
-    <!-- NAVBAR UTAMA -->
 
         <div class="container-fluid">
-        <!-- WRAPPER FULL WIDTH -->
 
-            <!-- ================= SEARCH START ================= -->
+            <!-- SEARCH -->
             <nav class="navbar navbar-header-left navbar-expand-lg navbar-form nav-search p-0 d-none d-lg-flex">
-            <!-- search hanya desktop -->
 
                 <div class="input-group">
 
                     <div class="input-group-prepend">
-                        <button type="submit" class="btn btn-search pe-1">
+                        <button type="button" class="btn btn-search pe-1">
                             <i class="fa fa-search search-icon"></i>
                         </button>
-                        <!-- butang search (belum connect backend) -->
                     </div>
 
-                    <input type="text" placeholder="Search ..." class="form-control">
-                    <!-- INPUT user → belum dihantar ke mana-mana -->
+                    <input
+                        type="text"
+                        class="form-control"
+                        placeholder="Search ...">
+
                 </div>
+
             </nav>
-            <!-- ================= SEARCH END ================= -->
 
-            <!-- ================= TOPBAR START ================= -->
+            <!-- RIGHT MENU -->
             <ul class="navbar-nav topbar-nav ms-md-auto align-items-center">
-            <!-- container icon kanan -->
 
-                <!-- ================= NOTIF START ================= -->
-                <?php if($role == 1): ?>
+                <!-- BELL -->
+                <?php if (in_array($role, [1,2,3])): ?>
 
                 <li class="nav-item topbar-icon dropdown hidden-caret">
 
-                    <a class="nav-link dropdown-toggle"
-                    data-bs-toggle="dropdown"
-                    href="#">
+                    <a
+                        class="nav-link dropdown-toggle"
+                        href="#"
+                        data-bs-toggle="dropdown">
 
                         <i class="fa fa-bell"></i>
 
                         <?php if ($notifCount > 0): ?>
-                            <span class="notification">
-                                <?= $notifCount; ?>
-                            </span>
+                        <span class="notification">
+                            <?= $notifCount ?>
+                        </span>
                         <?php endif; ?>
 
                     </a>
@@ -117,55 +318,161 @@ if($role == 1){
 
                         <li>
                             <div class="dropdown-title">
-                                You have <?= $notifCount; ?> new messages
+                                You have <?= $notifCount ?> new notifications
                             </div>
                         </li>
 
                         <li>
+
                             <div class="notif-scroll scrollbar-outer">
+
                                 <div class="notif-center">
 
-                                <?php if($notifQuery && mysqli_num_rows($notifQuery) > 0): ?>
+                                    <!-- ADMIN notifications -->
+                                    <?php if ($role === 1): ?>
 
-                                    <?php while($n = mysqli_fetch_assoc($notifQuery)): ?>
+                                        <!-- REAL USER REGISTRATION -->
+                                        <?php if ($notifQuery && mysqli_num_rows($notifQuery) > 0): ?>
 
-                                    <a href="/kaiadmin-lite-1.2.0/profile/inbox.php">
+                                            <?php while ($n = mysqli_fetch_assoc($notifQuery)): ?>
 
-                                        <div class="notif-icon notif-primary">
-                                            <i class="fa fa-user-plus"></i>
-                                        </div>
+                                            <a href="<?= $base ?>profile/inbox.php">
 
-                                        <div class="notif-content">
-                                            <span class="block">
-                                                <?= htmlspecialchars($n['user_name']); ?> registered
-                                            </span>
+                                                <div class="notif-icon notif-primary">
+                                                    <i class="fa fa-user-plus"></i>
+                                                </div>
 
-                                            <span class="time">
-                                                Open Inbox
-                                            </span>
-                                        </div>
+                                                <div class="notif-content">
 
-                                    </a>
+                                                    <span class="block">
+                                                        <?= htmlspecialchars($n['user_name']) ?> registered
+                                                    </span>
 
-                                    <?php endwhile; ?>
+                                                    <span class="time">
+                                                        Open Inbox
+                                                    </span>
 
-                                <?php else: ?>
+                                                </div>
 
-                                    <p class="text-center p-3">
-                                        No new messages
-                                    </p>
+                                            </a>
 
-                                <?php endif; ?>
+                                            <?php endwhile; ?>
+
+                                        <?php endif; ?>
+
+                                        <!-- DUMMY notifications for admin -->
+
+                                        <a href="#">
+                                            <div class="notif-icon notif-primary">
+                                                <i class="fa fa-tasks"></i>
+                                            </div>
+
+                                            <div class="notif-content">
+                                                <span class="block">
+                                                    New task assigned
+                                                </span>
+
+                                                <span class="time">
+                                                    5 minutes ago
+                                                </span>
+                                            </div>
+                                        </a>
+
+                                        <a href="#">
+                                            <div class="notif-icon notif-success">
+                                                <i class="fa fa-headset"></i>
+                                            </div>
+
+                                            <div class="notif-content">
+                                                <span class="block">
+                                                    Customer support updated
+                                                </span>
+
+                                                <span class="time">
+                                                    12 minutes ago
+                                                </span>
+                                            </div>
+                                        </a>
+
+                                        <a href="#">
+                                            <div class="notif-icon notif-warning">
+                                                <i class="fa fa-file-alt"></i>
+                                            </div>
+
+                                            <div class="notif-content">
+                                                <span class="block">
+                                                    Audit trail activity detected
+                                                </span>
+
+                                                <span class="time">
+                                                    18 minutes ago
+                                                </span>
+                                            </div>
+                                        </a>
+
+                                    <!-- STAFF + MANAGER DUMMY  NOTIFICATIONS -->
+                                    <?php else: ?>
+
+                                        <a href="<?= BASE_URL ?>profile/inbox.php">
+                                            <div class="notif-icon notif-primary">
+                                                <i class="fa fa-tasks"></i>
+                                            </div>
+
+                                            <div class="notif-content">
+                                                <span class="block">
+                                                    New task assigned
+                                                </span>
+
+                                                <span class="time">
+                                                    5 minutes ago
+                                                </span>
+                                            </div>
+                                        </a>
+
+                                        <a href="<?= BASE_URL ?>profile/inbox.php">
+                                            <div class="notif-icon notif-success">
+                                                <i class="fa fa-headset"></i>
+                                            </div>
+
+                                            <div class="notif-content">
+                                                <span class="block">
+                                                    Customer support updated
+                                                </span>
+
+                                                <span class="time">
+                                                    12 minutes ago
+                                                </span>
+                                            </div>
+                                        </a>
+
+                                        <a href="<?= BASE_URL ?>profile/inbox.php">
+                                            <div class="notif-icon notif-warning">
+                                                <i class="fa fa-file-alt"></i>
+                                            </div>
+
+                                            <div class="notif-content">
+                                                <span class="block">
+                                                    Audit trail activity detected
+                                                </span>
+
+                                                <span class="time">
+                                                    18 minutes ago
+                                                </span>
+                                            </div>
+                                        </a>
+
+                                    <?php endif; ?>
 
                                 </div>
+
                             </div>
+
                         </li>
 
                         <li>
-                            <a class="see-all"
-                            href="/kaiadmin-lite-1.2.0/profile/inbox.php">
-                            View All Inbox
-                            <i class="fa fa-angle-right"></i>
+                            <a class="see-all" href="#">
+                                See all notifications
+                                <i class="fa fa-angle-right"></i>
                             </a>
                         </li>
 
@@ -174,123 +481,126 @@ if($role == 1){
                 </li>
 
                 <?php endif; ?>
-                <!-- ================= NOTIF END ================= -->
 
-                <!-- ================= PROFILE START ================= -->
+                <!-- PROFILE -->
                 <li class="nav-item topbar-user dropdown hidden-caret">
 
-                    <a class="dropdown-toggle profile-pic" data-bs-toggle="dropdown" href="#">
+                    <a
+                        class="dropdown-toggle profile-pic"
+                        href="#"
+                        data-bs-toggle="dropdown">
 
-                        <div class="avatar-sm">
-                            <img 
-                                src="../assets/img/profile/<?= $user_id ?>.jpg?v=<?= time(); ?>" 
-                                onerror="this.src='../assets/img/profile/default.png'"
+                    <div class="avatar-sm">
+
+                        <?php if ($has_image): ?>
+
+                            <img
+                                src="<?= $profile_img ?>"
                                 class="avatar-img rounded-circle">
-                            <!-- ambil gambar dari folder profile ikut user_id -->
-                            <!-- jika tiada → guna default.png -->
-                        </div>
+
+                        <?php else: ?>
+
+                            <div class="avatar-ui avatar-sm-ui">
+                                <?= $first_letter ?>
+                            </div>
+
+                        <?php endif; ?>
+
+                    </div>
 
                         <span class="profile-username">
-                            <span class="op-7">Hi,</span>
+                            <span class="op-7">Hi, </span>
 
                             <span class="fw-bold">
-                                <?= htmlspecialchars($user['user_name']); ?>
-                                <!-- ambil nama dari DB -->
+                                <?= htmlspecialchars($user['user_name']) ?>
                             </span>
                         </span>
 
                     </a>
 
-                    <!-- ================= DROPDOWN START ================= -->
                     <ul class="dropdown-menu dropdown-user animated fadeIn">
 
                         <div class="dropdown-user-scroll scrollbar-outer">
 
-                            <!-- PROFILE BOX START -->
                             <li>
+
                                 <div class="user-box">
 
-                                    <div class="avatar-lg">
-                                        <img 
-                                            src="../assets/img/profile/<?= $user_id ?>.jpg?v=<?= time(); ?>" 
-                                            onerror="this.src='../assets/img/profile/default.png'"
+                                <div class="avatar-lg">
+                                    <?php if ($has_image): ?>
+
+                                        <img
+                                            src="<?= $profile_img ?>"
                                             class="avatar-img rounded">
-                                    </div>
+
+                                    <?php else: ?>
+
+                                        <div class="avatar-ui avatar-lg-ui">
+                                            <?= $first_letter ?>
+                                        </div>
+
+                                    <?php endif; ?>
+
+                                </div>
 
                                     <div class="u-text">
-                                        <h4><?= htmlspecialchars($user['user_fullname']); ?></h4>
 
-                                        <p class="text-muted" style="word-break: break-all;">
-                                            <?= htmlspecialchars($user['user_email']); ?>
+                                        <h4>
+                                            <?= htmlspecialchars($user['user_fullname']) ?>
+                                        </h4>
+
+                                        <p class="text-muted">
+                                            <?= htmlspecialchars($user['user_email']) ?>
                                         </p>
 
-                                        <a href="/kaiadmin-lite-1.2.0/profile/view-profile.php"
-                                           class="btn btn-xs btn-secondary btn-sm">
+                                        <a
+                                            href="<?= $base ?>profile/view-profile.php"
+                                            class="btn btn-xs btn-secondary btn-sm">
+
                                             View Profile
+
                                         </a>
-                                        <!-- klik → pergi view-profile.php -->
+
                                     </div>
 
                                 </div>
-                            </li>
-                            <!-- PROFILE BOX END -->
 
-                            <!-- MENU START -->
+                            </li>
+
                             <li>
 
                                 <div class="dropdown-divider"></div>
 
-                                <a class="dropdown-item" href="/kaiadmin-lite-1.2.0/profile/my-profile.php">
+                                <a class="dropdown-item" href="<?= $base ?>profile/my-profile.php">
                                     My Profile
                                 </a>
-                                <!-- klik → pergi my-profile.php -->
 
-                                <!-- <a class="dropdown-item" href="#">
-                                    My Balance
-                                </a>
-                                belum connect DB -->
-
-                                <a class="dropdown-item" href="/kaiadmin-lite-1.2.0/profile/inbox.php">
+                                <a class="dropdown-item" href="<?= $base ?>profile/inbox.php">
                                     Inbox
                                 </a>
-                                <!-- belum ada backend -->
-
-                                <div class="dropdown-divider"></div>
-
-                                <a class="dropdown-item" href="/kaiadmin-lite-1.2.0/profile/account-setting.php">
+                                
+                                <a class="dropdown-item" href="<?= $base ?>profile/account-setting.php">
                                     Account Setting
                                 </a>
-                                <!-- belum link sebenar -->
 
                                 <div class="dropdown-divider"></div>
 
-                                <a class="dropdown-item text-danger" href="../auth/logout.php">
+                                <a class="dropdown-item text-danger" href="<?= $base ?>auth/logout.php">
                                     Logout
                                 </a>
-                                <!-- FLOW:
-                                     klik → logout.php
-                                     → session_destroy()
-                                     → redirect login -->
 
                             </li>
-                            <!-- MENU END -->
 
                         </div>
 
                     </ul>
-                    <!-- ================= DROPDOWN END ================= -->
 
                 </li>
-                <!-- ================= PROFILE END ================= -->
 
             </ul>
-            <!-- ================= TOPBAR END ================= -->
 
         </div>
-        <!-- END CONTAINER -->
 
     </nav>
-    <!-- END NAVBAR -->
 
 </div>
-<!-- ================= HEADER END ================= -->

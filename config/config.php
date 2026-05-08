@@ -27,26 +27,59 @@ define('SYS_ROOT_PATH', DOC_ROOT . '/' . PARENT_FOLDER . '/');
 define('INCLUDE_PATH', SYS_ROOT_PATH . '/include');
 define('FUNCTION_PATH', SYS_ROOT_PATH . '/function');
 
+
+/* Code from SPV */
 // Include required files (adjust relative to SYS_ROOT_PATH)
-require_once INCLUDE_PATH . '/db_conn.php';
-require_once FUNCTION_PATH . '/manageData.php';
+// require_once INCLUDE_PATH . '/db_conn.php';
+// require_once FUNCTION_PATH . '/manageData.php';
+
+/* Tambahan saya
+   Guna file config project baru */
+require_once __DIR__ . '/database.php';
+require_once __DIR__ . '/manageData.php';
+require_once __DIR__ . '/mail.php';
+
+/* Fix: bantu VS Code kenal $conn dari database.php */
+ /** @var mysqli $conn */
+$conn = $conn ?? null;
 
 // ========================
 // PAGE & MENU CONFIGURATION
 // ========================
 
+/* Code from SPV */
 // Get current page filename without extension
-define('CURRENT_PAGE', pathinfo($_SERVER['PHP_SELF'], PATHINFO_FILENAME));
+//define('CURRENT_PAGE', pathinfo($_SERVER['PHP_SELF'], PATHINFO_FILENAME));
 
-// Include active menu logic
-require_once INCLUDE_PATH . '/active-menu.php';
+/* Tambahan saya
+   Jika page sudah define CURRENT_PAGE sendiri
+   jangan define ulang (elak warning) */
+if (!defined('CURRENT_PAGE')) {
+
+    define('CURRENT_PAGE', pathinfo($_SERVER['PHP_SELF'], PATHINFO_FILENAME));
+
+}
+
+/* Code from SPV */
+// require_once INCLUDE_PATH . '/active-menu.php';
+
+/* Tambahan saya
+   Load active-menu ikut lokasi baru dalam includes */
+if (file_exists(__DIR__ . '/../includes/active-menu.php')) {
+
+    require_once __DIR__ . '/../includes/active-menu.php';
+
+}
 
 // ========================
 // BASE URL CONFIGURATION
 // ========================
 
 // Determine protocol (HTTP or HTTPS)
-$protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? "https" : "http";
+$protocol =
+(!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+? "https"
+: "http";
 
 // Hostname from HTTP headers
 $host = $_SERVER['HTTP_HOST'];
@@ -56,25 +89,53 @@ $pathParts = explode('/', trim($_SERVER['PHP_SELF'], '/'));
 $rootFolder = $pathParts[0] ?? '';
 
 // Construct base URL up to root folder
-define('BASE_URL', "{$protocol}://{$host}/{$rootFolder}/");
+if (!defined('BASE_URL')) {
 
-// ========================
-// USAGE EXAMPLES
-// ========================
+    define('BASE_URL', "{$protocol}://{$host}/{$rootFolder}/");
 
-// echo DOC_ROOT;
-// echo SYS_ROOT_PATH;
-// echo CURRENT_PAGE;
-// echo BASE_URL;
-session_start();
-if (!isset($_SESSION['user_name'])) {
-    header("Location: ../login.php");
-    exit;
 }
-define('USER_NAME', $_SESSION['user_name']);
-define('USER_ID', $_SESSION['user_id']);
-define('ROLE_ID', $_SESSION['role_id']);
-define('DIVISION_ID', $_SESSION['division_id']);
-define('UNIT_ID', $_SESSION['unit_id']);
-define('PERMISSIONS', $_SESSION['permissions']);
+
+// ========================
+// SESSION CONFIGURATION
+// ========================
+
+/* Tambahan saya
+   Start session jika belum aktif */
+if (session_status() === PHP_SESSION_NONE) {
+
+    session_start();
+
+}
+
+/* Tambahan saya
+   Simpan session jadi constant
+   Supaya mudah guna dalam page lain */
+if (isset($_SESSION['user_name'])) {
+
+    if (!defined('USER_NAME')) {
+        define('USER_NAME', $_SESSION['user_name'] ?? '');
+    }
+
+    if (!defined('USER_ID')) {
+        define('USER_ID', $_SESSION['user_id'] ?? 0);
+    }
+
+    if (!defined('ROLE_ID')) {
+        define('ROLE_ID', $_SESSION['role_id'] ?? 0);
+    }
+
+    if (!defined('DIVISION_ID')) {
+        define('DIVISION_ID', $_SESSION['division_id'] ?? '');
+    }
+
+    if (!defined('UNIT_ID')) {
+        define('UNIT_ID', $_SESSION['unit_id'] ?? '');
+    }
+
+    if (!defined('PERMISSIONS')) {
+        define('PERMISSIONS', $_SESSION['permissions'] ?? []);
+    }
+
+}
+
 ?>

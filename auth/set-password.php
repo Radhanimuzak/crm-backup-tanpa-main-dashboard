@@ -1,23 +1,17 @@
 <?php
 
-/* Sambung database */
-require "../config/database.php";
+require_once __DIR__ . "/../config/config.php";
 
-/* Function database */
-require "../config/manageData.php";
-
-
-/* Semak token URL */
-if (!isset($_GET['token'])) {
+/* semak token URL */
+if (empty($_GET['token'])) {
 
     echo "Invalid link";
-    exit();
+    exit(); // Stop redirect process using exit()
+
 }
 
-
-/* Ambil token */
+/*  Ambil token */
 $token = trim($_GET['token']);
-
 
 /* Cari token dalam database */
 $result = selectData(
@@ -30,7 +24,6 @@ $result = selectData(
     "s"
 );
 
-
 /* Jika token tak sah */
 if ($result->num_rows === 0) {
 
@@ -40,11 +33,11 @@ if ($result->num_rows === 0) {
     </h2>
     ";
 
-    exit();
+    exit(); // Stop redirect process using exit()
+
 }
 
-
-/* Ambil data user */
+/* Ambil data user  */
 $user = $result->fetch_assoc();
 
 ?>
@@ -59,12 +52,11 @@ $user = $result->fetch_assoc();
 
 <title>Create Password</title>
 
-<link rel="stylesheet" href="/kaiadmin-lite-1.2.0/assets/css/bootstrap.min.css">
-<link rel="stylesheet" href="/kaiadmin-lite-1.2.0/assets/css/plugins.min.css">
-<link rel="stylesheet" href="/kaiadmin-lite-1.2.0/assets/css/kaiadmin.min.css">
-
-<link rel="stylesheet"
-href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<!-- CSS -->
+<link rel="stylesheet"href="<?= BASE_URL ?>assets/css/bootstrap.min.css">
+<link rel="stylesheet"href="<?= BASE_URL ?>assets/css/plugins.min.css">
+<link rel="stylesheet"href="<?= BASE_URL ?>assets/css/kaiadmin.min.css">
+<link rel="stylesheet"href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 
 <style>
 
@@ -93,6 +85,7 @@ body{
 
 .btn-kai-dark:hover{
     background:#111628;
+    color:#fff;
 }
 
 .form-control{
@@ -128,14 +121,17 @@ body{
 }
 
 @keyframes checkAnim{
-    0%{
-        opacity:0;
-        transform:scale(.5) rotate(45deg);
-    }
-    100%{
-        opacity:1;
-        transform:scale(1) rotate(45deg);
-    }
+
+0%{
+    opacity:0;
+    transform:scale(.5) rotate(45deg);
+}
+
+100%{
+    opacity:1;
+    transform:scale(1) rotate(45deg);
+}
+
 }
 
 .modal-content{
@@ -159,14 +155,12 @@ body{
         Please create a password to activate your account.
     </p>
 
-
     <form id="setPasswordForm" method="POST">
 
-        <!-- Token hidden -->
+        <!-- Token -->
         <input type="hidden"
                name="token"
-               value="<?php echo $token; ?>">
-
+               value="<?= htmlspecialchars($token) ?>">
 
         <!-- Password -->
         <div class="form-group mb-3">
@@ -186,14 +180,14 @@ body{
                         class="input-group-text bg-white"
                         onclick="togglePassword('password','eye1')">
 
-                    <i class="fa-solid fa-eye" id="eye1"></i>
+                    <i class="fa-solid fa-eye"
+                       id="eye1"></i>
 
                 </button>
 
             </div>
 
         </div>
-
 
         <!-- Confirm -->
         <div class="form-group mb-4">
@@ -213,14 +207,14 @@ body{
                         class="input-group-text bg-white"
                         onclick="togglePassword('confirm_password','eye2')">
 
-                    <i class="fa-solid fa-eye" id="eye2"></i>
+                    <i class="fa-solid fa-eye"
+                       id="eye2"></i>
 
                 </button>
 
             </div>
 
         </div>
-
 
         <button class="btn btn-kai-dark w-100">
             Set Password
@@ -230,45 +224,49 @@ body{
 
 </div>
 
-
 <!-- Modal success -->
-<div class="modal fade" id="successModal">
+<div class="modal fade"
+     id="successModal">
 
-<div class="modal-dialog modal-dialog-centered">
-<div class="modal-content">
+    <div class="modal-dialog modal-dialog-centered">
 
-<div class="modal-body text-center p-4">
+        <div class="modal-content">
 
-<div class="success-icon"></div>
+            <div class="modal-body text-center p-4">
 
-<h4 class="fw-bold">
-Password Created
-</h4>
+                <div class="success-icon"></div>
 
-<p class="text-muted">
-Your password has been successfully created.
-</p>
+                <h4 class="fw-bold">
+                    Password Created
+                </h4>
 
-<button class="btn btn-kai-dark mt-3"
-        onclick="redirectLogin()">
+                <p class="text-muted">
+                    Your password has been successfully created.
+                </p>
 
-Go to Login
+                <button class="btn btn-kai-dark mt-3"
+                        onclick="redirectLogin()">
 
-</button>
+                    Go to Login
+
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
 
 </div>
-</div>
-</div>
-</div>
 
-
-<script src="/kaiadmin-lite-1.2.0/assets/js/core/jquery-3.7.1.min.js"></script>
-<script src="/kaiadmin-lite-1.2.0/assets/js/core/bootstrap.min.js"></script>
-<script src="/kaiadmin-lite-1.2.0/assets/js/kaiadmin.min.js"></script>
+<!-- JS -->
+<script src="<?= BASE_URL ?>assets/js/core/jquery-3.7.1.min.js"></script>
+<script src="<?= BASE_URL ?>assets/js/core/bootstrap.min.js"></script>
+<script src="<?= BASE_URL ?>assets/js/kaiadmin.min.js"></script>
 
 <script>
 
-/* Show hide password */
+/* Show / Hide Password */
 function togglePassword(fieldId, iconId){
 
     let input = document.getElementById(fieldId);
@@ -285,12 +283,14 @@ function togglePassword(fieldId, iconId){
         input.type = "password";
         icon.classList.remove("fa-eye-slash");
         icon.classList.add("fa-eye");
+
     }
+
 }
 
-
-/* Submit form */
-document.getElementById("setPasswordForm").addEventListener("submit", function(e){
+/* Submit Form */
+document.getElementById("setPasswordForm")
+.addEventListener("submit", function(e){
 
     e.preventDefault();
 
@@ -301,34 +301,47 @@ document.getElementById("setPasswordForm").addEventListener("submit", function(e
 
         alert("Password does not match!");
         return;
+
     }
 
     $.post(
         "process/set-password-process.php",
         $(this).serialize(),
-        function(){
+        function(response){
 
-            showSuccess();
+            if(response.trim() === "success"){
+
+                showSuccess();
+
+            }else{
+
+                alert(response);
+
+            }
+
         }
     );
 
 });
 
-
-/* Papar modal */
+/* Papar Modal  */
 function showSuccess(){
 
     let success =
-    new bootstrap.Modal(document.getElementById("successModal"));
+    new bootstrap.Modal(
+        document.getElementById("successModal")
+    );
 
     success.show();
+
 }
 
-
-/* Ke login */
+/* Redirect Login */
 function redirectLogin(){
 
-    window.location.href = "login.php";
+    window.location.href =
+    "<?= BASE_URL ?>auth/login.php";
+
 }
 
 </script>

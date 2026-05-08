@@ -1,14 +1,27 @@
 <?php
 
-/* Mula session */
-session_start();
+require_once __DIR__ . "/../config/config.php";
+require_once __DIR__ . "/../config/auth-check.php";
 
 /* Jika sudah login */
 if (isset($_SESSION['user_id'])) {
 
-    header("Location: ../admin/dashboard.php");
-    exit();
+    $role = $_SESSION['role_id'] ?? 0;
 
+    switch ($role) {
+        case 1:
+            redirectTo("admin/dashboard.php");
+            break;
+        case 2:
+            redirectTo("manager/dashboard.php");
+            break;
+        case 3:
+            redirectTo("staff/dashboard.php");
+            break;
+        default:
+            redirectTo("auth/login.php");
+            break;
+    }
 }
 
 /* Elak cache lama */
@@ -16,14 +29,7 @@ header("Cache-Control: no-cache, no-store, must-revalidate");
 header("Pragma: no-cache");
 header("Expires: 0");
 
-/* Sambung database */
-require "../config/database.php";
-
-/* Function database */
-require "../config/manageData.php";
-
-
-/* Ambil semua user */
+/*  Ambil semua user */
 $result = selectData(
     $conn,
     "users",
@@ -33,13 +39,15 @@ $result = selectData(
     "user_name ASC"
 );
 
-/* Simpan user ada remember password sahaja */
+/* Simpan user remember me */
 $userList = [];
 
 while ($row = $result->fetch_assoc()) {
 
     if (!empty($row['remember_password'])) {
+
         $userList[] = $row;
+
     }
 
 }
@@ -57,9 +65,9 @@ while ($row = $result->fetch_assoc()) {
 <title>Login - CRM</title>
 
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-<link rel="stylesheet" href="/kaiadmin-lite-1.2.0/assets/css/bootstrap.min.css">
-<link rel="stylesheet" href="/kaiadmin-lite-1.2.0/assets/css/plugins.min.css">
-<link rel="stylesheet" href="/kaiadmin-lite-1.2.0/assets/css/kaiadmin.min.css">
+<link rel="stylesheet" href="<?= BASE_URL ?>assets/css/bootstrap.min.css">
+<link rel="stylesheet" href="<?= BASE_URL ?>assets/css/plugins.min.css">
+<link rel="stylesheet" href="<?= BASE_URL ?>assets/css/kaiadmin.min.css">
 
 <style>
 
@@ -113,63 +121,81 @@ body{
 
         <div class="row g-0">
 
-            <!-- Kiri -->
+            <!-- LEFT SIDE -->
             <div class="col-md-6 p-5">
 
-                <h3 class="fw-bold mb-2">Login to Your Account</h3>
+                <h3 class="fw-bold mb-2">
+                    Login to Your Account
+                </h3>
 
                 <p class="text-muted mb-4">
                     Enter your credentials to access your account
                 </p>
 
-                <!-- Error login -->
+                <!-- ERROR LOGIN -->
                 <?php if (isset($_SESSION['error'])) { ?>
 
                     <div class="alert alert-danger">
 
-                        <?php
-                        echo $_SESSION['error'];
-                        unset($_SESSION['error']);
-                        ?>
+                        <?= $_SESSION['error']; ?>
 
                     </div>
 
-                <?php } ?>
+                <?php unset($_SESSION['error']); } ?>
 
-                <!-- Success forgot -->
+                <!-- SUCCESS FORGOT -->
                 <?php if (isset($_SESSION['forgot_success'])) { ?>
 
                     <div class="alert alert-success">
                         Reset password link has been sent to your email.
                     </div>
 
-                    <?php unset($_SESSION['forgot_success']); ?>
+                <?php unset($_SESSION['forgot_success']); } ?>
 
-                <?php } ?>
-
-                <!-- Error forgot -->
+                <!-- ERROR FORGOT -->
                 <?php if (isset($_SESSION['forgot_error'])) { ?>
 
                     <div class="alert alert-danger">
 
-                        <?php
-                        echo $_SESSION['forgot_error'];
-                        unset($_SESSION['forgot_error']);
-                        ?>
+                        <?= $_SESSION['forgot_error']; ?>
 
                     </div>
 
-                <?php } ?>
+                <?php unset($_SESSION['forgot_error']); } ?>
 
-                <!-- Form login -->
-                <form method="POST" action="process/login-process.php">
+                <!-- RESET SUCCESS -->
+                <?php if (isset($_SESSION['reset_success'])) { ?>
+
+                    <div class="alert alert-success">
+                        Password has been reset successfully.
+                    </div>
+
+                <?php unset($_SESSION['reset_success']); } ?>
+
+                <!-- RESET ERROR -->
+                <?php if (isset($_SESSION['reset_error'])) { ?>
+
+                    <div class="alert alert-danger">
+
+                        <?= $_SESSION['reset_error']; ?>
+
+                    </div>
+
+                <?php unset($_SESSION['reset_error']); } ?>
+
+                <!--  FORM LOGIN -->
+                <form
+                    method="POST"
+                    action="<?= BASE_URL ?>auth/process/login-process.php"
+                >
 
                     <input
                         type="hidden"
                         name="redirect"
-                        value="<?php echo $_GET['redirect'] ?? ''; ?>">
+                        value="<?= htmlspecialchars($_GET['redirect'] ?? '') ?>"
+                    >
 
-                    <!-- Username -->
+                    <!-- USERNAME -->
                     <div class="form-group mb-3">
 
                         <label>Username</label>
@@ -179,13 +205,14 @@ body{
                             name="username"
                             class="form-control"
                             placeholder="Enter username"
-                            required>
+                            required
+                        >
 
                         <datalist id="userlist">
 
                             <?php foreach ($userList as $u) { ?>
 
-                                <option value="<?php echo $u['user_name']; ?>">
+                                <option value="<?= htmlspecialchars($u['user_name']) ?>">
 
                             <?php } ?>
 
@@ -193,7 +220,7 @@ body{
 
                     </div>
 
-                    <!-- Password -->
+                    <!-- PASSWORD -->
                     <div class="form-group mb-2">
 
                         <label>Password</label>
@@ -205,12 +232,14 @@ body{
                                 name="password"
                                 class="form-control"
                                 placeholder="Enter password"
-                                required>
+                                required
+                            >
 
                             <button
                                 type="button"
                                 class="input-group-text bg-white"
-                                onclick="togglePassword()">
+                                onclick="togglePassword()"
+                            >
 
                                 <i class="fa-solid fa-eye" id="eyeIcon"></i>
 
@@ -220,7 +249,7 @@ body{
 
                     </div>
 
-                    <!-- Remember -->
+                    <!-- REMEMBER -->
                     <div class="d-flex justify-content-between align-items-center mb-4">
 
                         <div class="form-check">
@@ -228,7 +257,8 @@ body{
                             <input
                                 class="form-check-input"
                                 type="checkbox"
-                                name="remember">
+                                name="remember"
+                            >
 
                             <label class="form-check-label">
                                 Remember me
@@ -240,20 +270,18 @@ body{
                             href="#"
                             class="text-primary small"
                             data-bs-toggle="modal"
-                            data-bs-target="#forgotModal">
-
+                            data-bs-target="#forgotModal"
+                        >
                             Forgot password?
-
                         </a>
 
                     </div>
 
                     <button
                         type="submit"
-                        class="btn btn-kai-dark w-100 mb-3">
-
+                        class="btn btn-kai-dark w-100 mb-3"
+                    >
                         Login
-
                     </button>
 
                     <div class="text-center">
@@ -263,11 +291,10 @@ body{
                         </span>
 
                         <a
-                            href="register.php"
-                            class="text-primary fw-semibold small">
-
+                            href="<?= BASE_URL ?>auth/register.php"
+                            class="text-primary fw-semibold small"
+                        >
                             Sign up
-
                         </a>
 
                     </div>
@@ -276,24 +303,23 @@ body{
 
             </div>
 
-            <!-- Kanan -->
+            <!-- RIGHT SIDE IMAGE -->
             <div class="col-md-6 right-image">
 
                 <img
-                    src="/kaiadmin-lite-1.2.0/assets/img/logo_login.png"
+                    src="<?= BASE_URL ?>assets/img/logo_login.png"
                     class="img-fluid h-100 w-100"
                     style="object-fit:cover;"
-                    alt="CRM Login">
+                    alt="CRM Login"
+                >
 
             </div>
 
         </div>
-
     </div>
-
 </div>
 
-<!-- Modal forgot -->
+<!-- MODAL FORGOT PASSWORD -->
 <div class="modal fade" id="forgotModal">
 
     <div class="modal-dialog">
@@ -309,8 +335,8 @@ body{
                 <button
                     type="button"
                     class="btn-close"
-                    data-bs-dismiss="modal">
-                </button>
+                    data-bs-dismiss="modal"
+                ></button>
 
             </div>
 
@@ -320,7 +346,10 @@ body{
                     Enter your email address and we will send you a reset link.
                 </p>
 
-                <form method="POST" action="process/forgot-process.php">
+                <form
+                    method="POST"
+                    action="<?= BASE_URL ?>auth/process/forgot-process.php"
+                >
 
                     <div class="mb-3">
 
@@ -331,16 +360,16 @@ body{
                             name="email"
                             class="form-control"
                             placeholder="Enter your email"
-                            required>
+                            required
+                        >
 
                     </div>
 
                     <button
                         type="submit"
-                        class="btn btn-kai-dark w-100">
-
+                        class="btn btn-kai-dark w-100"
+                    >
                         Send Reset Link
-
                     </button>
 
                 </form>
@@ -353,17 +382,20 @@ body{
 
 </div>
 
-<script src="/kaiadmin-lite-1.2.0/assets/js/core/jquery-3.7.1.min.js"></script>
-<script src="/kaiadmin-lite-1.2.0/assets/js/core/bootstrap.min.js"></script>
-<script src="/kaiadmin-lite-1.2.0/assets/js/kaiadmin.min.js"></script>
+<script src="<?= BASE_URL ?>assets/js/core/jquery-3.7.1.min.js"></script>
+<script src="<?= BASE_URL ?>assets/js/core/bootstrap.min.js"></script>
+<script src="<?= BASE_URL ?>assets/js/kaiadmin.min.js"></script>
 
 <script>
 
-/* Show password */
+/* SHOW PASSWORD */
 function togglePassword(){
 
-    let password = document.querySelector("input[name='password']");
-    let icon     = document.getElementById("eyeIcon");
+    let password =
+    document.querySelector("input[name='password']");
+
+    let icon =
+    document.getElementById("eyeIcon");
 
     if(password.type === "password"){
 
@@ -379,25 +411,39 @@ function togglePassword(){
 
 }
 
-/* Data user */
-let users = <?php echo json_encode($userList); ?>;
+/* AUTO FILL REMEMBER PASSWORD */
+let users =
+<?= json_encode($userList); ?>;
 
-/* Auto isi password */
-document.querySelector("input[name='username']").addEventListener("input", function(){
+document
+.querySelector("input[name='username']")
+.addEventListener("input", function(){
 
-    let found = users.find(u => u.user_name === this.value);
+    let found =
+    users.find(
+        u => u.user_name === this.value
+    );
 
     if(found){
 
-        document.querySelector("input[name='password']").value =
+        document.querySelector(
+            "input[name='password']"
+        ).value =
         atob(found.remember_password);
 
-        document.querySelector("input[name='remember']").checked = true;
+        document.querySelector(
+            "input[name='remember']"
+        ).checked = true;
 
     }else{
 
-        document.querySelector("input[name='password']").value = "";
-        document.querySelector("input[name='remember']").checked = false;
+        document.querySelector(
+            "input[name='password']"
+        ).value = "";
+
+        document.querySelector(
+            "input[name='remember']"
+        ).checked = false;
 
     }
 

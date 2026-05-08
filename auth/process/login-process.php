@@ -1,138 +1,151 @@
-<!-- semua code ni baru -->
 <?php
 
-session_start();
-
-/* Sambung database */
-require_once(__DIR__ . "/../../config/database.php");
-/* Function manage data */
-require_once(__DIR__ . "/../../config/manageData.php");
-
+require_once __DIR__ . "/../../config/config.php";
 
 /* Ambil input form */
-$redirect = $_POST['redirect'] ?? '';
+$redirect = trim($_POST['redirect'] ?? '');
 $username = trim($_POST['username'] ?? '');
 $password = $_POST['password'] ?? '';
 
+/* Validasi input kosong */
+if (empty($username) || empty($password)) {
+
+    $_SESSION['error'] = "Username or password is required.";
+
+    header("Location: " . BASE_URL . "auth/login.php");
+    exit(); // Stop redirect process using exit()
+}
+
 
 /* Semak user ikut username */
-$result = selectData($conn, "users", "*", ["user_name" => $username], "s");
+$result = selectData(
+    $conn,
+    "users",
+    "*",
+    [
+        "user_name" => $username
+    ],
+    "s"
+);
+
+/* Jika user tiada  */
+if ($result->num_rows !== 1) {
+
+    $_SESSION['error'] = "Username or password is incorrect.";
+
+    header("Location: " . BASE_URL . "auth/login.php");
+    exit(); // Stop redirect process using exit()
+
+}
+
+/* Ambil data user */
+$user = $result->fetch_assoc();
 
 
-/* Jika user jumpa */
-if ($result->num_rows === 1) {
+/* Semak password */
+if (!password_verify($password, $user['user_password'])) {
 
-    $user = $result->fetch_assoc();
+    $_SESSION['error'] = "Username or password is incorrect.";
 
+    header("Location: " . BASE_URL . "auth/login.php");
+    exit(); // Stop redirect process using exit()
 
-    /* Semak password */
-    if (password_verify($password, $user['user_password'])) {
-
-
-        /* Semak status akaun */
-        if ($user['user_status'] !== 'active') {
-
-            $_SESSION['error'] = "your account is inactive.";
-            header("Location: ../login.php");
-            exit;
-        }
+}
 
 
-        /* Simpan remember me */
-        if (isset($_POST['remember'])) {
+/* Semak status akaun */
+if ($user['user_status'] !== 'active') {
 
-            $remember_password = base64_encode($password);
+    $_SESSION['error'] = "Your account is inactive.";
 
-            updateData(
-                $conn,
-                "users",
-                [
-                    "remember_password" => $remember_password
-                ],
-                [
-                    "user_id" => $user['user_id']
-                ]
-            );
+    header("Location: " . BASE_URL . "auth/login.php");
+    exit(); // Stop redirect process using exit()
 
-        } else {
-
-            updateData(
-                $conn,
-                "users",
-                [
-                    "remember_password" => null
-                ],
-                [
-                    "user_id" => $user['user_id']
-                ]
-            );
-        }
+}
 
 
-        /* Refresh session baru */
-        session_regenerate_id(true);
+/* Simpan remember me */
+if (isset($_POST['remember'])) {
 
+    $remember_password =
+    base64_encode($password);
 
-        /* Simpan session user */
-        $_SESSION['user_id']   = $user['user_id'];
-        $_SESSION['user_name'] = $user['user_name'];
-        $_SESSION['email']     = $user['user_email'];
-        $_SESSION['role']      = $user['role_id'];
-
-
-        /* Update login terakhir */
-        updateData(
-            $conn,
-            "users",
-            [
-                "last_login" => date("Y-m-d H:i:s")
-            ],
-            [
-                "user_id" => $user['user_id']
-            ]
-        );
-
-
-        /* Redirect custom jika ada */
-        if (!empty($redirect)) {
-            header("Location: " . $redirect);
-            exit;
-        }
-
-        /* Redirect ikut role */
-        switch ($user['role_id']) {
-
-            case 1:
-                header("Location: /kaiadmin-lite-1.2.0/admin/dashboard.php");
-                break;
-
-            case 2:
-                header("Location: /kaiadmin-lite-1.2.0/manager/dashboard.php");
-                break;
-
-            case 3:
-                header("Location: /kaiadmin-lite-1.2.0/staff/dashboard.php");
-                break;
-
-            default:
-                header("Location: ../login.php");
-                break;
-        }
-
-        exit;
-
-    } else {
-
-        /* Password salah */
-        $_SESSION['error'] = "Username or password is incorrect.";
-        header("Location: ../login.php");
-        exit;
-    }
+    updateData(
+        $conn,
+        "users",
+        [
+            "remember_password" => $remember_password
+        ],
+        [
+            "user_id" => $user['user_id']
+        ]
+    );
 
 } else {
 
-    /* User tiada */
-    $_SESSION['error'] = "Username or password is incorrect.";
-    header("Location: ../login.php");
-    exit;
+    updateData(
+        $conn,
+        "users",
+        [
+            "remember_password" => null
+        ],
+        [
+            "user_id" => $user['user_id']
+        ]
+    );
+
 }
+
+/* Refresh session */
+session_regenerate_id(true);
+
+
+/* Simpan session user */
+$_SESSION['user_id']     = $user['user_id'];
+$_SESSION['user_name']   = $user['user_name'];
+$_SESSION['email']       = $user['user_email'];
+
+$_SESSION['role_id']     = $user['role_id'];
+$_SESSION['division_id'] = $user['division_id'] ?? '';
+$_SESSION['unit_id']     = $user['unit_id'] ?? '';
+$_SESSION['permissions'] = [];
+
+/* Kekal compatibility lama */
+$_SESSION['role']        = $user['role_id'];
+
+
+/* Update login terakhir */
+updateData(
+    $conn,
+    "users",
+    [
+        "last_login" => date("Y-m-d H:i:s")
+    ],
+    [
+        "user_id" => $user['user_id']
+    ]
+);
+
+
+/* Redirect custom jika ada (SAFE) */
+if (!empty($redirect)) {
+
+    $redirect = urldecode($redirect);
+
+    header("Location: " . $redirect);
+    exit(); // Stop redirect process using exit()
+}
+
+/* Redirect ikut role */
+$role = $user['role_id'] ?? 0;
+
+$roleRedirect = [
+    1 => "admin/dashboard.php",
+    2 => "manager/dashboard.php",
+    3 => "staff/dashboard.php"
+];
+
+$path = $roleRedirect[$role] ?? "auth/login.php";
+
+header("Location: " . BASE_URL . $path);
+exit(); // Stop redirect process using exit()

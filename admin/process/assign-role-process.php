@@ -1,28 +1,21 @@
 <?php
-
-/* Mula session */
-session_start();
-
-/* Sambung database */
-require "../../config/database.php";
-
-/* Function database */
-require "../../config/manageData.php";
-
-/* Function email */
-require "../../config/mail.php";
-
+require_once __DIR__ . "/../../config/config.php";
 
 /* Ambil data form */
-$user_id = (int)($_POST['user_id'] ?? 0);
-$role_id = (int)($_POST['role_id'] ?? 0);
+$user_id = (int) ($_POST['user_id'] ?? 0);
+$role_id = (int) ($_POST['role_id'] ?? 0);
 
+/* Validasi asas */
+if ($user_id <= 0 || $role_id <= 0) {
 
-/* Generate token baru */
+    header("Location: " . BASE_URL . "admin/dashboard.php");
+    exit(); //  Stop redirect process using exit()
+}
+
+/*  Generate token baru */
 $token = bin2hex(random_bytes(32));
 
-
-/* Update role user */
+/*  Update role user */
 updateData(
     $conn,
     "users",
@@ -36,8 +29,7 @@ updateData(
     ]
 );
 
-
-/* Ambil email + role user */
+/*  Ambil email + role user */
 $result = selectDataWithJoin(
     $conn,
     "users",
@@ -55,21 +47,40 @@ $result = selectDataWithJoin(
 $user = $result->fetch_assoc();
 
 $email     = $user['user_email'] ?? '';
-$role_name = $user['role_name'] ?? '';
+$role_name = $user['role_name'] ?? 'User';
 
+/* Jika email kosong, balik */
+if (empty($email)) {
 
-/* Link set password */
-$link = "http://localhost/kaiadmin-lite-1.2.0/auth/set-password.php?token=" . $token;
+    header("Location: " . BASE_URL . "admin/dashboard.php");
+    exit(); //  Stop redirect process using exit()
 
+}
+
+/* Guna link ikut config */
+$link =
+BASE_URL .
+"auth/set-password.php?token=" .$token;
 
 /* Ambil template email */
-$template = file_get_contents("../../email_templates/user_role_assigned.html");
+$templatePath =
+__DIR__ .
+"/../../email_templates/user_role_assigned.html";
 
+$template = file_get_contents($templatePath);
 
-/* Tukar data dalam template */
-$template = str_replace("{{create_password_link}}", $link, $template);
-$template = str_replace("{{role}}", $role_name, $template);
+/* Tukar data template */
+$template = str_replace(
+    "{{create_password_link}}",
+    $link,
+    $template
+);
 
+$template = str_replace(
+    "{{role}}",
+    $role_name,
+    $template
+);
 
 /* Hantar email */
 sendMail(
@@ -78,9 +89,6 @@ sendMail(
     $template
 );
 
-
 /* Kembali dashboard */
-header("Location: ../dashboard.php");
-exit();
-
-?>
+header("Location: " . BASE_URL . "admin/dashboard.php");
+exit(); //  Stop redirect process using exit()

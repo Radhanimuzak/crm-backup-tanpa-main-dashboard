@@ -1,43 +1,149 @@
 <?php
-session_start();
 
-/* Semak login */
-require "../config/auth-check.php";
+require_once __DIR__ . "/../config/config.php";
+require_once __DIR__ . "/../config/auth-check.php";
 
-/* Sambung database */
-require "../config/database.php";
+/* ROLE */
+$role = (int) ($_SESSION['role_id'] ?? $_SESSION['role'] ?? 0);
 
-/* Function manageData */
-require "../config/manageData.php";
-
-
-/* ===============================
-   Admin sahaja
-=============================== */
-if ($_SESSION['role'] != 1) {
-    header("Location: ../auth/login.php");
-    exit();
+/* ONLY LOGIN USER */
+if ($role <= 0) {
+    header("Location: " . BASE_URL . "auth/login.php");
+    exit(); // Stop redirect process using exit()
 }
 
+/* DATA SOURCE */
+$messages = [];
 
-/* ===============================
-   Ambil user pending register
-=============================== */
-$query = mysqli_query($conn,"
-SELECT
-    user_id,
-    user_name,
-    user_fullname,
-    user_email,
-    created_at
-FROM users
-WHERE user_status='inactive'
-AND role_id IS NULL
-ORDER BY created_at DESC
-");
+/* ADMIN */
+if ($role === 1) {
 
-/* Jumlah inbox */
-$total = $query->num_rows;
+/*
+Tidak guna manageData sebab:
+- query guna IS NULL
+- helper hanya support '='
+- jika guna ["role_id" => null]
+  helper akan jadi role_id = NULL
+*/
+    $sql = "
+        SELECT
+            user_id,
+            user_fullname,
+            created_at
+        FROM users
+        WHERE user_status = 'inactive'
+        AND role_id IS NULL
+        ORDER BY created_at DESC
+    ";
+
+    $query = mysqli_query($conn, $sql);
+
+    if ($query && mysqli_num_rows($query) > 0) {
+
+        while ($row = mysqli_fetch_assoc($query)) {
+
+            $messages[] = [
+                "icon"  => "fa-user-plus",
+                "color" => "#0d6efd",
+                "title" => "New User Registration",
+                "text"  => $row['user_fullname'] .
+                           " waiting for role assignment.",
+                "date"  => $row['created_at'],
+                "link"  => BASE_URL .
+                           "admin/user-role-assignment.php?user_id=" .
+                           $row['user_id']
+            ];
+        }
+    }
+
+    $messages[] = [
+        "icon"  => "fa-chart-line",
+        "color" => "#20c997",
+        "title" => "Sales Report Ready",
+        "text"  => "Weekly sales report has been generated.",
+        "date"  => date("Y-m-d H:i:s", strtotime("-20 minutes")),
+        "link"  => "#"
+    ];
+
+    $messages[] = [
+        "icon"  => "fa-shield-alt",
+        "color" => "#ffc107",
+        "title" => "Audit Alert",
+        "text"  => "System permission changed by manager.",
+        "date"  => date("Y-m-d H:i:s", strtotime("-45 minutes")),
+        "link"  => "#"
+    ];
+}
+/* STAFF DUMMY DATA MESSAGES INBOX */
+elseif ($role === 2) {
+
+    $messages = [
+
+        [
+            "icon"  => "fa-tasks",
+            "color" => "#0d6efd",
+            "title" => "New Task Assigned",
+            "text"  => "Follow up 3 pending customers today.",
+            "date"  => date("Y-m-d H:i:s", strtotime("-10 minutes")),
+            "link"  => "#"
+        ],
+
+        [
+            "icon"  => "fa-user-friends",
+            "color" => "#20c997",
+            "title" => "Lead Reminder",
+            "text"  => "Contact new lead from website inquiry.",
+            "date"  => date("Y-m-d H:i:s", strtotime("-35 minutes")),
+            "link"  => "#"
+        ],
+
+        [
+            "icon"  => "fa-headset",
+            "color" => "#fd7e14",
+            "title" => "Customer Support",
+            "text"  => "Customer ticket updated.",
+            "date"  => date("Y-m-d H:i:s", strtotime("-1 hour")),
+            "link"  => "#"
+        ]
+    ];
+}
+
+/* MANAGER DUMMY DATA MESSAGES INBOX */
+elseif ($role === 3) {
+
+    $messages = [
+
+        [
+            "icon"  => "fa-chart-bar",
+            "color" => "#0d6efd",
+            "title" => "Monthly Report Ready",
+            "text"  => "Performance summary available.",
+            "date"  => date("Y-m-d H:i:s", strtotime("-15 minutes")),
+            "link"  => "#"
+        ],
+
+        [
+            "icon"  => "fa-check-circle",
+            "color" => "#20c997",
+            "title" => "Approval Needed",
+            "text"  => "2 quotations waiting approval.",
+            "date"  => date("Y-m-d H:i:s", strtotime("-40 minutes")),
+            "link"  => "#"
+        ],
+
+        [
+            "icon"  => "fa-exclamation-circle",
+            "color" => "#dc3545",
+            "title" => "Escalated Case",
+            "text"  => "Customer complaint escalated.",
+            "date"  => date("Y-m-d H:i:s", strtotime("-2 hours")),
+            "link"  => "#"
+        ]
+    ];
+}
+
+$total = count($messages);
+
 ?>
 
 <!DOCTYPE html>
@@ -45,226 +151,229 @@ $total = $query->num_rows;
 
 <head>
 
-<meta charset="UTF-8">
-<title>Inbox</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
 
-<?php include("../includes/header.php"); ?>
+    <title>Inbox</title>
 
-<style>
+    <?php include __DIR__ . "/../includes/header.php"; ?>
 
-/* page */
-.inbox-wrapper{
-    max-width:980px;
-    margin:0 auto;
-}
+        <style>
 
-/* card */
-.inbox-card{
-    background:#fff;
-    border-radius:14px;
-    padding:25px;
-    box-shadow:0 4px 14px rgba(0,0,0,.05);
-}
+        .page-inner{
+            padding-top:25px;
+        }
 
-/* row */
-.mail-row{
-    display:flex;
-    justify-content:space-between;
-    align-items:center;
-    gap:20px;
-    padding:18px 16px;
-    border-bottom:1px solid #eef1f6;
-    text-decoration:none;
-    color:#222;
-    transition:.2s ease;
-}
+        .inbox-wrap{
+            max-width:1050px;
+            margin:0 auto;
+        }
 
-.mail-row:hover{
-    background:#f8f9fc;
-    color:#111;
-}
+        .inbox-card{
+            background:#fff;
+            border-radius:18px;
+            box-shadow:0 8px 24px rgba(0,0,0,.05);
+            overflow:hidden;
+        }
 
-/* kiri */
-.mail-left{
-    display:flex;
-    gap:15px;
-    align-items:flex-start;
-}
+        .inbox-top{
+            padding:24px 28px;
+            border-bottom:1px solid #eef1f6;
+        }
 
-/* icon */
-.mail-icon{
-    width:48px;
-    height:48px;
-    min-width:48px;
-    border-radius:50%;
-    background:#e8f0ff;
-    color:#2a2f5b;
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    font-size:18px;
-}
+        .inbox-top h4{
+            margin:0;
+            font-size:28px;
+            font-weight:700;
+            color:#1d2b53;
+        }
 
-/* text */
-.mail-subject{
-    font-weight:700;
-    font-size:15px;
-    margin-bottom:4px;
-}
+        .inbox-top small{
+            color:#8a94a6;
+        }
 
-.mail-preview{
-    color:#6c757d;
-    font-size:14px;
-    line-height:1.5;
-}
+        .mail-row{
+            display:flex;
+            align-items:center;
+            justify-content:space-between;
+            gap:20px;
+            padding:20px 28px;
+            text-decoration:none;
+            color:#222;
+            border-bottom:1px solid #f1f3f7;
+            transition:.2s ease;
+        }
 
-.mail-time{
-    font-size:12px;
-    color:#999;
-    white-space:nowrap;
-    text-align:right;
-}
+        .mail-row:hover{
+            background:#f8faff;
+            transform:translateX(4px);
+        }
 
-/* dot */
-.unread-dot{
-    width:10px;
-    height:10px;
-    background:#0d6efd;
-    border-radius:50%;
-    margin-top:6px;
-}
+        .mail-left{
+            display:flex;
+            align-items:flex-start;
+            gap:16px;
+            flex:1;
+        }
 
-/* kosong */
-.empty-box{
-    text-align:center;
-    padding:60px 20px;
-    color:#888;
-}
+        .mail-icon{
+            width:52px;
+            height:52px;
+            min-width:52px;
+            border-radius:14px;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            color:#fff;
+            font-size:18px;
+        }
 
-</style>
+        .mail-content{
+            flex:1;
+        }
+
+        .mail-subject{
+            font-size:16px;
+            font-weight:700;
+            color:#1d2b53;
+            margin-bottom:4px;
+        }
+
+        .mail-preview{
+            font-size:14px;
+            color:#6c757d;
+            line-height:1.5;
+        }
+
+        .mail-time{
+            text-align:right;
+            min-width:120px;
+            font-size:12px;
+            color:#8a94a6;
+        }
+
+        .empty-box{
+            padding:70px 20px;
+            text-align:center;
+            color:#9aa4b2;
+        }
+
+        .empty-box i{
+            font-size:42px;
+            margin-bottom:12px;
+        }
+
+        @media (max-width:768px){
+
+            .mail-row{
+                flex-direction:column;
+                align-items:flex-start;
+            }
+
+            .mail-time{
+                text-align:left;
+                min-width:auto;
+                margin-left:68px;
+            }
+
+        }
+
+        </style>
 
 </head>
 
 <body>
 
-<div class="wrapper">
+    <div class="wrapper">
 
-    <!-- sidebar -->
-    <?php include "../includes/sidebar.php"; ?>
+        <?php include __DIR__ . "/../includes/sidebar.php"; ?>
 
-    <div class="main-panel">
+        <div class="main-panel">
 
-        <!-- topbar -->
-        <?php include "../includes/topbar.php"; ?>
+            <?php include __DIR__ . "/../includes/topbar.php"; ?>
 
-        <div class="container">
-            <div class="page-inner">
+            <div class="container">
+                <div class="page-inner">
 
-                <!-- tajuk -->
-                <div class="page-header mb-4">
-                    <h3 class="fw-bold mb-1">
-                        Inbox
-                    </h3>
-                </div>
+                    <div class="page-header mb-4">
+                        <h3 class="fw-bold mb-0">Inbox</h3>
+                    </div>
 
-                <div class="row justify-content-center">
-                    <div class="col-lg-10">
+                    <div class="inbox-wrap">
 
-                        <div class="inbox-wrapper">
+                        <div class="inbox-card">
 
-                            <div class="inbox-card">
+                            <div class="inbox-top">
+                                <h4>Messages (<?= $total ?>)</h4>
+                                <small>Latest updates and notifications</small>
+                            </div>
 
-                                <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <h4 class="mb-0">
-                                        Messages (<?= $total; ?>)
-                                    </h4>
-                                </div>
+                            <?php if ($total > 0): ?>
 
-                                <?php if ($total > 0): ?>
+                                <?php foreach ($messages as $msg): ?>
 
-                                    <?php while ($row = $query->fetch_assoc()): ?>
-
-                                    <!-- row klik -->
                                     <a
+                                        href="<?= $msg['link'] ?>"
                                         class="mail-row"
-                                        href="../admin/user-role-assignment.php?user_id=<?= $row['user_id']; ?>"
                                     >
 
-                                        <!-- kiri -->
                                         <div class="mail-left">
 
-                                            <div class="unread-dot"></div>
-
-                                            <div class="mail-icon">
-                                                <i class="fa fa-user-plus"></i>
+                                            <div
+                                                class="mail-icon"
+                                                style="background:<?= $msg['color'] ?>;"
+                                            >
+                                                <i class="fa <?= $msg['icon'] ?>"></i>
                                             </div>
 
-                                            <div>
+                                            <div class="mail-content">
 
                                                 <div class="mail-subject">
-                                                    New User Registration
+                                                    <?= htmlspecialchars($msg['title']) ?>
                                                 </div>
 
                                                 <div class="mail-preview">
-                                                    <strong>
-                                                        <?= htmlspecialchars($row['user_fullname']); ?>
-                                                    </strong>
-
-                                                    has registered and waiting for role assignment.
+                                                    <?= htmlspecialchars($msg['text']) ?>
                                                 </div>
 
                                             </div>
 
                                         </div>
 
-                                        <!-- kanan -->
                                         <div class="mail-time">
-
-                                            <?= date("d M Y", strtotime($row['created_at'])); ?>
+                                            <?= date("d M Y", strtotime($msg['date'])) ?>
                                             <br>
-                                            <?= date("h:i A", strtotime($row['created_at'])); ?>
-
+                                            <?= date("h:i A", strtotime($msg['date'])) ?>
                                         </div>
 
                                     </a>
 
-                                    <?php endwhile; ?>
+                                <?php endforeach; ?>
 
-                                <?php else: ?>
+                            <?php else: ?>
 
-                                    <!-- kosong -->
-                                    <div class="empty-box">
+                                <div class="empty-box">
+                                    <i class="fa fa-inbox"></i>
+                                    <div>No messages available</div>
+                                </div>
 
-                                        <i class="fa fa-inbox fa-2x mb-3"></i>
-                                        <br>
-
-                                        No new messages
-
-                                    </div>
-
-                                <?php endif; ?>
-
-                            </div>
+                            <?php endif; ?>
 
                         </div>
 
                     </div>
-                </div>
 
+                </div>
             </div>
+
         </div>
 
     </div>
 
-</div>
-
-
-<!-- JS -->
-<script src="../assets/js/core/jquery-3.7.1.min.js"></script>
-<script src="../assets/js/core/popper.min.js"></script>
-<script src="../assets/js/core/bootstrap.min.js"></script>
-<script src="../assets/js/plugin/jquery-scrollbar/jquery.scrollbar.min.js"></script>
-<script src="../assets/js/kaiadmin.min.js"></script>
+    <script src="<?= BASE_URL ?>assets/js/core/jquery-3.7.1.min.js"></script>
+    <script src="<?= BASE_URL ?>assets/js/core/popper.min.js"></script>
+    <script src="<?= BASE_URL ?>assets/js/core/bootstrap.min.js"></script>
+    <script src="<?= BASE_URL ?>assets/js/kaiadmin.min.js"></script>
 
 </body>
 </html>

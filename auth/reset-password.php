@@ -1,13 +1,9 @@
 <?php
 
-/* Sambung database */
-require "../config/database.php";
+require_once __DIR__ . "/../config/config.php";
 
-/* Function database */
-require "../config/manageData.php";
-
-/* Ambil token URL */
-$token = $_GET['token'] ?? '';
+/* Ambil token URL  */
+$token = trim($_GET['token'] ?? '');
 
 /* Semak token sah */
 $query = selectData(
@@ -15,17 +11,17 @@ $query = selectData(
     "users",
     "*",
     [
-        "verify_token"           => $token,
-        "token_expired_at >"    => date("Y-m-d H:i:s")
+        "verify_token"       => $token,
+        "token_expired_at >" => date("Y-m-d H:i:s")
     ],
     "ss"
 );
 
 /* Jika token tak sah */
-if ($query->num_rows == 0) {
+if ($query->num_rows === 0) {
 
     echo "Invalid or expired token";
-    exit();
+    exit(); // Stop redirect process using exit()
 
 }
 
@@ -37,15 +33,18 @@ if ($query->num_rows == 0) {
 <head>
 
 <meta charset="UTF-8">
-<title>Reset Password - CRM</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 
+<title>Reset Password - CRM</title>
+
+<!-- Icon -->
 <link rel="stylesheet"
 href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 
-<link rel="stylesheet" href="/kaiadmin-lite-1.2.0/assets/css/bootstrap.min.css">
-<link rel="stylesheet" href="/kaiadmin-lite-1.2.0/assets/css/plugins.min.css">
-<link rel="stylesheet" href="/kaiadmin-lite-1.2.0/assets/css/kaiadmin.min.css">
+<!-- CSS -->
+<link rel="stylesheet"href="<?= BASE_URL ?>assets/css/bootstrap.min.css">
+<link rel="stylesheet"href="<?= BASE_URL ?>assets/css/plugins.min.css">
+<link rel="stylesheet"href="<?= BASE_URL ?>assets/css/kaiadmin.min.css">
 
 <style>
 
@@ -94,14 +93,16 @@ body{
             Create New Password
         </h4>
 
+
         <form method="POST"
-              action="process/reset-password-process.php"
+              action="<?= BASE_URL ?>auth/process/reset-password-process.php"
               onsubmit="return validatePassword()">
 
-            <!-- Hantar token -->
+            <!-- Token -->
             <input type="hidden"
                    name="token"
-                   value="<?php echo $token; ?>">
+                   value="<?= htmlspecialchars($token) ?>">
+
 
             <!-- Password baru -->
             <div class="mb-3">
@@ -132,6 +133,7 @@ body{
 
             </div>
 
+
             <!-- Confirm password -->
             <div class="mb-4">
 
@@ -161,6 +163,7 @@ body{
 
             </div>
 
+
             <!-- Submit -->
             <button type="submit"
                     class="btn btn-kai-dark w-100">
@@ -175,12 +178,13 @@ body{
 
 </div>
 
-<script src="/kaiadmin-lite-1.2.0/assets/js/core/jquery-3.7.1.min.js"></script>
-<script src="/kaiadmin-lite-1.2.0/assets/js/core/bootstrap.min.js"></script>
+<!-- JS -->
+<script src="<?= BASE_URL ?>assets/js/core/jquery-3.7.1.min.js"></script>
+<script src="<?= BASE_URL ?>assets/js/core/bootstrap.min.js"></script>
 
 <script>
 
-/* Show hide password */
+/* Show / Hide Password */
 function togglePassword(inputId, iconId){
 
     let input = document.getElementById(inputId);
@@ -189,12 +193,14 @@ function togglePassword(inputId, iconId){
     if(input.type === "password"){
 
         input.type = "text";
+
         icon.classList.remove("fa-eye");
         icon.classList.add("fa-eye-slash");
 
     }else{
 
         input.type = "password";
+
         icon.classList.remove("fa-eye-slash");
         icon.classList.add("fa-eye");
 
@@ -202,7 +208,7 @@ function togglePassword(inputId, iconId){
 
 }
 
-/* Semak password sama */
+/* semak password sama */
 function validatePassword(){
 
     let pass    = document.getElementById("newPassword").value;
